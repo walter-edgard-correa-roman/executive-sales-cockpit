@@ -34,7 +34,6 @@ SECCIONES = [
 if "seccion_activa" not in st.session_state:
     st.session_state.seccion_activa = SECCIONES[0]
 
-# Label dynamisch je nach aktuellem Zustand (Grammatik: Komparativ + Dativ)
 _estado_claro_prev = st.session_state.get("modo_claro", False)
 _toggle_label = (
     "Zum dunkleren Hintergrund" if _estado_claro_prev else "Zum helleren Hintergrund"
@@ -74,6 +73,7 @@ if not CLARO:
     BTN_TXT = "#F8FAFC"
     BTN_BD = "#475569"
     TRACK_BG = "#1E2430"
+    HOVER_ROW = "#1E2430"
     SCHEME = "dark"
 else:
     BG = "#F8FAFC"
@@ -104,6 +104,7 @@ else:
     BTN_TXT = "#0F172A"
     BTN_BD = "#CBD5E1"
     TRACK_BG = "#E2E8F0"
+    HOVER_ROW = "#F1F5F9"
     SCHEME = "light"
 
 st.markdown(
@@ -202,7 +203,7 @@ st.markdown(
         border-color: {BTN_BD} !important;
     }}
 
-    /* ===== PERSISTENTE NAVIGATION (Radio-Pills) ===== */
+    /* ===== NAVIGATION (Radio-Pills) ===== */
     div[data-testid="stRadio"] > div[role="radiogroup"] {{
         background-color: {CARD} !important;
         border: 1px solid {BORDER} !important;
@@ -467,6 +468,49 @@ st.markdown(
         color: {TEXT} !important;
     }}
 
+    /* ===== EIGENE HTML-TABELLE (Dunkel & Hell) ===== */
+    .cockpit-table-wrap {{
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid {BORDER};
+        border-radius: 8px;
+        background-color: {CARD};
+        margin-top: 6px;
+    }}
+    table.cockpit-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.84rem;
+        color: {TEXT};
+        background-color: {CARD};
+    }}
+    table.cockpit-table thead th {{
+        background-color: {TRACK_BG};
+        color: {SUBTEXT};
+        font-weight: 700;
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid {BORDER};
+        white-space: nowrap;
+    }}
+    table.cockpit-table tbody td {{
+        background-color: {CARD};
+        color: {TEXT};
+        padding: 9px 12px;
+        border-bottom: 1px solid {BORDER};
+        white-space: nowrap;
+    }}
+    table.cockpit-table tbody tr:last-child td {{
+        border-bottom: none;
+    }}
+    table.cockpit-table tbody tr:hover td {{
+        background-color: {HOVER_ROW};
+    }}
+    table.cockpit-table th.num,
+    table.cockpit-table td.num {{
+        text-align: right;
+    }}
+
     div[data-testid="stDownloadButton"] > button {{
         background-color: {CARD};
         color: {TEXT} !important;
@@ -604,8 +648,6 @@ def alternar_ampliado(clave: str):
 
 
 def _al_cambiar_seccion():
-    # Beim Wechsel der Sektion den Fokusmodus verlassen,
-    # aber die gewählte Sektion beibehalten.
     st.session_state.grafico_ampliado = None
 
 
@@ -1103,7 +1145,7 @@ tarjetas["pareto"] = (
 )
 
 # =========================================================
-# NAVIGATION IMMER RENDERN (damit seccion_activa erhalten bleibt)
+# NAVIGATION
 # =========================================================
 seccion = st.radio(
     "Bereich wählen",
@@ -1123,7 +1165,6 @@ if activo and activo in tarjetas:
         margen_arriba=m_top, margen_abajo=m_bot, altura=ALTURA_AMPLIADA, post_fn=post_fn,
     )
 else:
-    # ---------------- 1. COCKPIT & ZIELE ----------------
     if seccion == SECCIONES[0]:
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -1150,7 +1191,6 @@ else:
                 margen_arriba=m_top, margen_abajo=m_bot, altura=h, post_fn=post_fn,
             )
 
-    # ---------------- 2. MÄRKTE & KARTE ----------------
     elif seccion == SECCIONES[1]:
         r1 = st.columns([1.2, 1.0])
         titulo, fig, ley, m_top, m_bot, h, post_fn = tarjetas["map"]
@@ -1171,7 +1211,6 @@ else:
                 margen_arriba=m_top, margen_abajo=m_bot, altura=h, post_fn=post_fn,
             )
 
-    # ---------------- 3. PRODUKTE & SAISONALITÄT ----------------
     elif seccion == SECCIONES[2]:
         r1 = st.columns(2)
         for idx, clave in enumerate(["heat", "linea"]):
@@ -1188,7 +1227,6 @@ else:
                 margen_arriba=m_top, margen_abajo=m_bot, altura=h, post_fn=post_fn,
             )
 
-    # ---------------- 4. TRENDS & DETAILS ----------------
     else:
         r1 = st.columns(2)
         for idx, clave in enumerate(["anio", "est"]):
@@ -1239,16 +1277,40 @@ else:
 
         with st.expander("Entwicklungstabelle nach Produktlinie (letztes Jahr vs. Vorjahr) & CSV-Export", expanded=True):
             if not dev_df.empty:
-                st.dataframe(
-                    dev_df.style.format({
-                        "Umsatz": "{:,.0f}",
-                        "Gewinn": "{:,.0f}",
-                        "Umsatz Δ YoY %": "{:+.1f} %",
-                        "Gewinn Δ YoY %": "{:+.1f} %",
-                    }, na_rep="n/v"),
-                    width="stretch",
-                    hide_index=True,
-                )
+                rows_html = ""
+                for _, r in dev_df.iterrows():
+                    u_pct = r["Umsatz Δ YoY %"]
+                    g_pct = r["Gewinn Δ YoY %"]
+                    u_txt = f"{u_pct:+.1f} %" if pd.notna(u_pct) else "n/v"
+                    g_txt = f"{g_pct:+.1f} %" if pd.notna(g_pct) else "n/v"
+                    rows_html += (
+                        "<tr>"
+                        f"<td>{r['Produktlinie']}</td>"
+                        f"<td class='num'>{int(r['Letztes Jahr'])}</td>"
+                        f"<td class='num'>{r['Umsatz']:,.0f}</td>"
+                        f"<td class='num'>{r['Gewinn']:,.0f}</td>"
+                        f"<td class='num'>{u_txt}</td>"
+                        f"<td class='num'>{g_txt}</td>"
+                        "</tr>"
+                    )
+                table_html = f"""
+                <div class="cockpit-table-wrap">
+                  <table class="cockpit-table">
+                    <thead>
+                      <tr>
+                        <th>Produktlinie</th>
+                        <th class="num">Letztes Jahr</th>
+                        <th class="num">Umsatz</th>
+                        <th class="num">Gewinn</th>
+                        <th class="num">Umsatz Δ YoY %</th>
+                        <th class="num">Gewinn Δ YoY %</th>
+                      </tr>
+                    </thead>
+                    <tbody>{rows_html}</tbody>
+                  </table>
+                </div>
+                """
+                st.markdown(table_html, unsafe_allow_html=True)
             csv_export = f_df.head(50000).to_csv(index=False).encode("utf-8")
             st.download_button(
                 label="Gefilterte Auswahl herunterladen (CSV, bis zu 50.000 Zeilen)",
