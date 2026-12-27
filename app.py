@@ -74,6 +74,7 @@ if not CLARO:
     BTN_BD = "#475569"
     TRACK_BG = "#1E2430"
     HOVER_ROW = "#1E2430"
+    TARGET_LINE = "#F8FAFC"
     SCHEME = "dark"
 else:
     BG = "#F8FAFC"
@@ -105,6 +106,7 @@ else:
     BTN_BD = "#CBD5E1"
     TRACK_BG = "#E2E8F0"
     HOVER_ROW = "#F1F5F9"
+    TARGET_LINE = "#0F172A"
     SCHEME = "light"
 
 st.markdown(
@@ -525,44 +527,56 @@ st.markdown(
         color: {ORO} !important;
     }}
 
-    /* ===== ZIEL-FORTSCHRITTSKARTEN ===== */
+    /* ===== BULLET TARGET CARDS ===== */
     .target-card {{
         background-color: {CARD};
         border: 1px solid {BORDER};
         border-radius: 8px;
-        padding: 10px 14px;
+        padding: 12px 16px;
         margin-bottom: 8px;
     }}
     .target-title {{
-        font-size: 0.78rem;
+        font-size: 0.82rem;
         font-weight: 600;
         color: {SUBTEXT};
-        margin-bottom: 4px;
+        margin-bottom: 6px;
     }}
     .target-values {{
         display: flex;
         justify-content: space-between;
-        font-size: 0.82rem;
+        font-size: 0.9rem;
         font-weight: 700;
         color: {TEXT};
-        margin-bottom: 6px;
+        margin-bottom: 10px;
     }}
-    .target-track {{
-        width: 100%;
-        height: 9px;
-        background-color: {TRACK_BG};
-        border-radius: 5px;
-        overflow: hidden;
+    .bullet-track {{
         position: relative;
+        width: 100%;
+        height: 12px;
+        background-color: {TRACK_BG};
+        border-radius: 6px;
+        margin-bottom: 8px;
     }}
-    .target-fill {{
-        height: 100%;
-        border-radius: 5px;
+    .bullet-fill {{
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 6px;
+    }}
+    .bullet-target-line {{
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 3px;
+        background-color: {TARGET_LINE};
+        border-radius: 2px;
+        transform: translateX(-50%);
+        z-index: 3;
     }}
     .target-sub {{
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         color: {SUBTEXT};
-        margin-top: 4px;
     }}
     </style>
     """,
@@ -692,6 +706,38 @@ def render_tarjeta(
             width="stretch",
             config=PLOT_CONFIG,
         )
+
+
+def build_bullet_card_html(
+    title: str,
+    ist: float,
+    ziel: float,
+    farbe: str,
+    ist_txt: str,
+    ziel_txt: str,
+    pct: float,
+) -> str:
+    delta = pct - 100.0
+    status = f"+{delta:.1f}% über Ziel" if delta >= 0 else f"{delta:.1f}% unter Ziel"
+
+    scale = max(ist, ziel) * 1.12 if max(ist, ziel) > 0 else 1.0
+    fill_pct = max(0.0, min(100.0, (ist / scale) * 100.0)) if scale > 0 else 0.0
+    target_pct = max(0.0, min(100.0, (ziel / scale) * 100.0)) if scale > 0 else 0.0
+
+    return f"""
+    <div class="target-card">
+        <div class="target-title">{title}</div>
+        <div class="target-values">
+            <span>Ist: {ist_txt}</span>
+            <span>Ziel: {ziel_txt}</span>
+        </div>
+        <div class="bullet-track" title="Ziellinie: {ziel_txt}">
+            <div class="bullet-fill" style="width:{fill_pct:.2f}%; background-color:{farbe};"></div>
+            <div class="bullet-target-line" style="left:{target_pct:.2f}%;"></div>
+        </div>
+        <div class="target-sub">Erreichung: <strong>{pct:.1f}%</strong> ({status})</div>
+    </div>
+    """
 
 
 @st.cache_data
@@ -1091,28 +1137,42 @@ else:
     )
 
 # =========================================================
-# ZIEL-FORTSCHRITTSKARTEN
+# ZIELE BERECHNEN
 # =========================================================
-def build_target_card(title: str, ist_text: str, ziel_text: str, pct: float, farbe: str) -> str:
-    pct_clamped = max(0.0, min(100.0, pct))
-    delta = pct - 100.0
-    status = f"+{delta:.1f}% über Ziel" if delta >= 0 else f"{delta:.1f}% unter Ziel"
-    return f"""
-    <div class="target-card">
-        <div class="target-title">{title}</div>
-        <div class="target-values"><span>Ist: {ist_text}</span><span>Ziel: {ziel_text}</span></div>
-        <div class="target-track"><div class="target-fill" style="width:{pct_clamped:.1f}%; background:{farbe};"></div></div>
-        <div class="target-sub">Erreichung: <strong>{pct:.1f}%</strong> ({status})</div>
-    </div>
-    """
-
-
 umsatz_ziel = umsatz_ziel_mio * 1_000_000.0
 gewinn_ziel = gewinn_ziel_mio * 1_000_000.0
 
 pct_umsatz = (umsatz / umsatz_ziel * 100) if umsatz_ziel > 0 else 0
 pct_gewinn = (gewinn / gewinn_ziel * 100) if gewinn_ziel > 0 else 0
 pct_marge = (marge / marge_ziel_pct * 100) if marge_ziel_pct > 0 else 0
+
+html_b_umsatz = build_bullet_card_html(
+    "Umsatzziel",
+    umsatz,
+    umsatz_ziel,
+    ORO,
+    formato_corto(umsatz),
+    f"{umsatz_ziel_mio:,.0f} Mio.",
+    pct_umsatz,
+)
+html_b_gewinn = build_bullet_card_html(
+    "Gewinnziel",
+    gewinn,
+    gewinn_ziel,
+    TEAL,
+    formato_corto(gewinn),
+    f"{gewinn_ziel_mio:,.0f} Mio.",
+    pct_gewinn,
+)
+html_b_marge = build_bullet_card_html(
+    "Margenziel",
+    marge,
+    marge_ziel_pct,
+    PLATA,
+    f"{marge:.2f}%",
+    f"{marge_ziel_pct:.1f}%",
+    pct_marge,
+)
 
 # =========================================================
 # TARJETAS REGISTRY
@@ -1168,20 +1228,11 @@ else:
     if seccion == SECCIONES[0]:
         c1, c2, c3 = st.columns(3)
         with c1:
-            st.markdown(
-                build_target_card("Umsatzziel", formato_corto(umsatz), f"{umsatz_ziel_mio:,.0f} Mio.", pct_umsatz, ORO),
-                unsafe_allow_html=True,
-            )
+            st.markdown(html_b_umsatz, unsafe_allow_html=True)
         with c2:
-            st.markdown(
-                build_target_card("Gewinnziel", formato_corto(gewinn), f"{gewinn_ziel_mio:,.0f} Mio.", pct_gewinn, TEAL),
-                unsafe_allow_html=True,
-            )
+            st.markdown(html_b_gewinn, unsafe_allow_html=True)
         with c3:
-            st.markdown(
-                build_target_card("Margenziel", f"{marge:.2f}%", f"{marge_ziel_pct:.1f}%", pct_marge, PLATA),
-                unsafe_allow_html=True,
-            )
+            st.markdown(html_b_marge, unsafe_allow_html=True)
 
         r1 = st.columns(2)
         for idx, clave in enumerate(["wfall", "mes"]):
